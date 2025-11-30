@@ -12,7 +12,7 @@ import 'features/health_data.dart';
 // Screens
 import 'home_screen.dart';
 import 'emergency_screen.dart';
-import 'stability.dart';
+import 'stability/stability.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

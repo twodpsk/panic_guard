@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:video_player/video_player.dart';
 
 import 'diary_screen.dart';
+import 'bottle_message.dart'; // 기존 FloatingBallMessage
 
 class StabilityScreen extends StatefulWidget {
   const StabilityScreen({super.key});
@@ -63,7 +64,8 @@ class _StabilityScreenState extends State<StabilityScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text("영상 재생"), backgroundColor: _accentColor),
+          appBar: AppBar(
+              title: const Text("영상 재생"), backgroundColor: _accentColor),
           backgroundColor: Colors.black,
           body: Center(
             child: controller.value.isInitialized
@@ -77,10 +79,13 @@ class _StabilityScreenState extends State<StabilityScreen> {
             backgroundColor: _accentColor,
             onPressed: () {
               setState(() {
-                controller.value.isPlaying ? controller.pause() : controller.play();
+                controller.value.isPlaying
+                    ? controller.pause()
+                    : controller.play();
               });
             },
-            child: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+            child: Icon(
+                controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
           ),
         ),
       ),
@@ -97,114 +102,122 @@ class _StabilityScreenState extends State<StabilityScreen> {
         centerTitle: true,
       ),
       backgroundColor: Colors.grey.shade200,
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        physics: const BouncingScrollPhysics(),
+      body: Stack(
         children: [
-          // ---------------------
-          // 오늘의 일기 버튼 (기존 스타일)
-          // ---------------------
-          GestureDetector(
-            onTap: _openDiary,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2))
-                ],
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.edit, size: 20, color: Colors.black87),
-                  SizedBox(width: 12),
-                  Text("오늘의 일기 쓰러가기",
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87)),
-                  Spacer(),
-                  Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
-                ],
-              ),
-            ),
-          ),
-
-          // ---------------------
-          // 케어봇 도움받기 섹션
-          // ---------------------
-          GestureDetector(
-            onTap: _openCareBot,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2))
-                ],
-                border: Border.all(color: _accentColor.withOpacity(0.12)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _accentColor.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.smart_toy, color: _accentColor, size: 26),
+          ListView(
+            padding: const EdgeInsets.all(16),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              // 오늘의 일기
+              GestureDetector(
+                onTap: _openDiary,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2))
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text("케어봇 도움받기",
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.black87)),
-                        SizedBox(height: 4),
-                        Text("정보 제공 · 심리 상담을 도와드립니다.",
-                            style: TextStyle(fontSize: 13, color: Colors.grey)),
-                      ],
-                    ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.edit, size: 20, color: Colors.black87),
+                      SizedBox(width: 12),
+                      Text("오늘의 일기 쓰러가기",
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87)),
+                      Spacer(),
+                      Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                    ],
                   ),
-                  const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
-                ],
-              ),
-            ),
-          ),
-
-          // ---------------------
-          // 영상 리스트
-          // ---------------------
-          Column(
-            children: _videos.map((v) {
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  title: Text(v["title"]!,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(v["desc"]!),
-                  trailing: const Icon(Icons.play_circle_fill, color: Colors.deepPurple),
-                  onTap: () => _toggleVideoFullScreen(v["asset"]!),
                 ),
-              );
-            }).toList(),
+              ),
+
+              // 케어봇 도움받기
+              GestureDetector(
+                onTap: _openCareBot,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2))
+                    ],
+                    border: Border.all(color: _accentColor.withOpacity(0.12)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: _accentColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.smart_toy,
+                            color: _accentColor, size: 26),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text("케어봇 도움받기",
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.black87)),
+                            SizedBox(height: 4),
+                            Text("정보 제공 · 심리 상담을 도와드립니다.",
+                                style:
+                                TextStyle(fontSize: 13, color: Colors.grey)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios,
+                          size: 16, color: Colors.grey),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 영상 리스트
+              Column(
+                children: _videos
+                    .map(
+                      (v) => Card(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: ListTile(
+                      title: Text(v["title"]!,
+                          style:
+                          const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(v["desc"]!),
+                      trailing: const Icon(Icons.play_circle_fill,
+                          color: Colors.deepPurple),
+                      onTap: () => _toggleVideoFullScreen(v["asset"]!),
+                    ),
+                  ),
+                )
+                    .toList(),
+              ),
+              const SizedBox(height: 150),
+            ],
           ),
-          const SizedBox(height: 40),
+
+          // 유리병
+          const FloatingBallMessage(),
         ],
       ),
     );
@@ -212,11 +225,10 @@ class _StabilityScreenState extends State<StabilityScreen> {
 }
 
 /// -----------------------------
-/// 케어봇 전용 화면
+/// 케어봇 전용 화면 (Groq API 기반 채팅)
 /// -----------------------------
 class CareBotScreen extends StatefulWidget {
   const CareBotScreen({super.key});
-
   @override
   State<CareBotScreen> createState() => _CareBotScreenState();
 }
@@ -240,7 +252,6 @@ class _CareBotScreenState extends State<CareBotScreen> {
   Future<String> _callGroq(String input) async {
     final apiKey = dotenv.env["GROQ_API_KEY"] ?? "";
     if (apiKey.isEmpty) throw Exception("GROQ_API_KEY가 없습니다.");
-
     final url = Uri.parse("https://api.groq.com/openai/v1/chat/completions");
     final body = {
       "model": "llama-3.3-70b-versatile",
@@ -253,7 +264,6 @@ class _CareBotScreenState extends State<CareBotScreen> {
         {"role": "user", "content": input}
       ],
     };
-
     final response = await http.post(
       url,
       headers: {
@@ -262,7 +272,6 @@ class _CareBotScreenState extends State<CareBotScreen> {
       },
       body: jsonEncode(body),
     );
-
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
       return data["choices"]?[0]?["message"]?["content"] ?? "응답 없음";
@@ -300,7 +309,11 @@ class _CareBotScreenState extends State<CareBotScreen> {
         for (int i = _messages.length - 1; i >= 0; i--) {
           if (_messages[i]["role"] == "assistant" &&
               (_messages[i]["loading"] ?? false) == true) {
-            _messages[i] = {"role": "assistant", "content": "네트워크 오류: $e", "loading": false};
+            _messages[i] = {
+              "role": "assistant",
+              "content": "네트워크 오류: $e",
+              "loading": false
+            };
             break;
           }
         }
@@ -316,7 +329,8 @@ class _CareBotScreenState extends State<CareBotScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("케어봇 상담"), backgroundColor: _accentColor),
+      appBar:
+      AppBar(title: const Text("케어봇 상담"), backgroundColor: _accentColor),
       backgroundColor: Colors.grey.shade200,
       body: Column(
         children: [
@@ -350,9 +364,12 @@ class _CareBotScreenState extends State<CareBotScreen> {
                         ),
                       Flexible(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: isUser ? _accentColor.withOpacity(0.12) : Colors.white,
+                            color: isUser
+                                ? _accentColor.withOpacity(0.12)
+                                : Colors.white,
                             borderRadius: BorderRadius.only(
                               topLeft: const Radius.circular(12),
                               topRight: const Radius.circular(12),
@@ -360,7 +377,9 @@ class _CareBotScreenState extends State<CareBotScreen> {
                               bottomRight: Radius.circular(isUser ? 4 : 12),
                             ),
                             boxShadow: [
-                              BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6)
+                              BoxShadow(
+                                  color: Colors.black.withOpacity(0.03),
+                                  blurRadius: 6)
                             ],
                           ),
                           child: loading
@@ -372,10 +391,12 @@ class _CareBotScreenState extends State<CareBotScreen> {
                               SizedBox(
                                   width: 14,
                                   height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2))
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2))
                             ],
                           )
-                              : Text(msg["content"] ?? "", style: const TextStyle(fontSize: 14)),
+                              : Text(msg["content"] ?? "",
+                              style: const TextStyle(fontSize: 14)),
                         ),
                       ),
                     ],
@@ -399,7 +420,8 @@ class _CareBotScreenState extends State<CareBotScreen> {
                         hintText: "지금 느끼는 감정을 적어보세요.",
                         filled: true,
                         fillColor: Colors.grey.shade100,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -420,7 +442,8 @@ class _CareBotScreenState extends State<CareBotScreen> {
                           ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       )
                           : const Icon(Icons.send, color: Colors.white),
                     ),
@@ -428,7 +451,7 @@ class _CareBotScreenState extends State<CareBotScreen> {
                 ],
               ),
             ),
-          ),
+          )
         ],
       ),
     );

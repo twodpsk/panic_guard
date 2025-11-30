@@ -48,4 +48,6 @@ flutter:
     - .env
     - assets/videos/video1.mp4
     - assets/panic.png
+    - assets/bottle.png
+    - assets/bottle1.png
 

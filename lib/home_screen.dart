@@ -15,7 +15,7 @@ import '../info/panic_info.dart';
 import '../info/panic_test.dart';
 import '../info/logout_screen.dart';
 import '../emergency_screen.dart';
-import '../stability.dart';
+import 'stability/stability.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
