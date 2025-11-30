@@ -1,0 +1,33 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.yena.test06app">
+
+    <!-- 위치 권한 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+
+    <!-- 마이크 권한 (소음 측정용) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+    <!-- 인터넷 (OpenWeather API 호출용) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="test06">
+
+        <!-- Google Maps API Key -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyDdb3Iyom_7wpmkJkyRckaI6fzuEn-uh0A"/>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

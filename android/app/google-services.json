@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "897883469908",
+    "project_id": "panicguard-2ee40",
+    "storage_bucket": "panicguard-2ee40.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897883469908:android:6f60dc419a71635300d5c1",
+        "android_client_info": {
+          "package_name": "com.yena.test06"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDOZ8bGv5LSc4ay9e5BT29TnykCyoMQDg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897883469908:android:d2dc760000e4144900d5c1",
+        "android_client_info": {
+          "package_name": "com.yena.test06app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDOZ8bGv5LSc4ay9e5BT29TnykCyoMQDg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
