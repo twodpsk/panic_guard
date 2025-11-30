@@ -4,7 +4,7 @@ import 'package:noise_meter/noise_meter.dart';
 
 class SoundMeterProvider extends ChangeNotifier {
   bool _isRecording = false;
-  double _db = 0;
+  double _db = 0.0;
 
   late NoiseMeter _noiseMeter;
   StreamSubscription<NoiseReading>? _noiseSubscription;
@@ -15,6 +15,7 @@ class SoundMeterProvider extends ChangeNotifier {
 
   double get db => _db;
 
+  /// 소음 측정 시작
   Future<void> start() async {
     if (_isRecording) return;
     _isRecording = true;
@@ -22,13 +23,12 @@ class SoundMeterProvider extends ChangeNotifier {
     try {
       _noiseSubscription = _noiseMeter.noise.listen(
             (reading) {
-          // UI 스레드에서 업데이트
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _db = reading.meanDecibel;
-            notifyListeners();
-          });
+          // 이벤트가 들어올 때마다 바로 값 업데이트
+          _db = reading.meanDecibel;
+          notifyListeners();
         },
         onError: (err) {
+          debugPrint("NoiseMeter error: $err");
           stop();
         },
         cancelOnError: true,
@@ -39,6 +39,7 @@ class SoundMeterProvider extends ChangeNotifier {
     }
   }
 
+  /// 소음 측정 종료
   void stop() {
     _noiseSubscription?.cancel();
     _isRecording = false;

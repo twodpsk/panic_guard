@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';    // ← 추가!
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:intl/date_symbol_data_local.dart'; // ← 추가!
 import 'firebase_options.dart';
 
 // Features
@@ -17,10 +18,11 @@ import 'stability/stability.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ------------------------------
-  // ★ 여기서 .env 파일 로드!
-  // ------------------------------
+  // .env 파일 로드
   await dotenv.load(fileName: ".env");
+
+  // ★ intl 한국어 로케일 초기화
+  await initializeDateFormatting('ko_KR', null);
 
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(
