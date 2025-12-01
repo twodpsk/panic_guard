@@ -184,6 +184,7 @@ class _MapViewState extends State<MapView> {
                       border: Border.all(color: Colors.grey.shade200),
                       boxShadow: [
                         BoxShadow(
+                            // ignore: deprecated_member_use
                             color: Colors.black.withOpacity(0.02),
                             blurRadius: 6,
                             offset: const Offset(0, 2))
@@ -231,6 +232,7 @@ class _MapViewState extends State<MapView> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
+          // ignore: deprecated_member_use
           boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
         ),
         child: Row(

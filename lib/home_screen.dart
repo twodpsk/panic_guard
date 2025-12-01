@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:intl/intl.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 
@@ -32,14 +31,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _selectedMood = "😊";
   String _selectedCaffeine = "1잔";
-  final List<String> _moodOptions = ["😊", "😐", "😢", "😡"];
-  final List<String> _caffeineOptions = ["0잔", "1잔", "2잔", "3잔"];
 
   int _currentIndex = 0;
   String _displayName = "사용자";
   String _currentAddress = "";
   String _latestDiary = "";
   DateTime? _latestDiaryTime;
+
+  String _panicLevel = "낮음"; // 발작 가능성 초기값
 
   @override
   void initState() {
@@ -142,6 +141,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return "${dt.year}-${dt.month.toString().padLeft(2,'0')}-${dt.day.toString().padLeft(2,'0')}($weekday) $ampm $hour:$minute";
   }
 
+  // 발작 가능성 계산 예시 (간단)
+  void _calculatePanicLevel(int steps, double sleepHours, double soundDb) {
+    if (sleepHours < 4 || soundDb > 80 || steps < 2000) {
+      _panicLevel = "높음";
+    } else if (sleepHours < 6 || soundDb > 60 || steps < 5000) {
+      _panicLevel = "보통";
+    } else {
+      _panicLevel = "낮음";
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final weatherProvider = Provider.of<WeatherProvider>(context);
@@ -153,6 +163,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final double sleepHours = health.sleepHours;
     final double soundDb = sound.db;
     final weather = weatherProvider.weatherData;
+
+    _calculatePanicLevel(steps, sleepHours, soundDb);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -256,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             children: [
-              // ------------------- 오늘 상태 -------------------
+              // 오늘 상태
               Container(
                 margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 padding: const EdgeInsets.all(20),
@@ -273,13 +285,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   children: [
                     Row(
-                      children: const [
-                        Text(
+                      children: [
+                        const Text(
                           "Today's Condition",
                           style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
                               color: Colors.black87),
+                        ),
+                        const Spacer(),
+                        Text(
+                          "발작 가능성: $_panicLevel",
+                          style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.red),
                         ),
                       ],
                     ),
@@ -312,7 +332,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                           fontSize: 30,
                                           fontWeight: FontWeight.w800)),
                                   const Text("걸음",
-                                      style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                      style: TextStyle(
+                                          fontSize: 12, color: Colors.grey)),
                                   const SizedBox(height: 6),
                                   Text("${calories.toStringAsFixed(0)} kcal",
                                       style: const TextStyle(fontSize: 12)),
@@ -368,14 +389,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: _buildDropdownBox(
                               label: "기분",
                               value: _selectedMood,
-                              options: _moodOptions,
+                              options: ["😊","😐","😢","😡"],
                               onChanged: (v) async {
                                 setState(() => _selectedMood = v ?? _selectedMood);
-                                try {
-                                  await _updateMood(_selectedMood);
-                                } catch (e) {
-                                  debugPrint("Mood update error: $e");
-                                }
+                                try { await _updateMood(_selectedMood); } catch(_) {}
                               }),
                         ),
                         const SizedBox(width: 12),
@@ -383,14 +400,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: _buildDropdownBox(
                               label: "카페인",
                               value: _selectedCaffeine,
-                              options: _caffeineOptions,
+                              options: ["0잔","1잔","2잔","3잔"],
                               onChanged: (v) async {
                                 setState(() => _selectedCaffeine = v ?? _selectedCaffeine);
-                                try {
-                                  await _updateCaffeine(_selectedCaffeine);
-                                } catch (e) {
-                                  debugPrint("Caffeine update error: $e");
-                                }
+                                try { await _updateCaffeine(_selectedCaffeine); } catch(_) {}
                               }),
                         ),
                       ],
@@ -398,7 +411,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              // ------------------- 지도 -------------------
+              // 지도
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 padding: const EdgeInsets.all(12),
@@ -449,7 +462,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            // ----- Emergency Button -----
             Positioned(
               bottom: 55 * (2 / 3),
               left: 0,

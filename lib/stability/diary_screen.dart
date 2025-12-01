@@ -13,22 +13,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _contentController = TextEditingController();
 
-  CollectionReference<Map<String, dynamic>> _userDiaryCollection() {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      return FirebaseFirestore.instance.collection('diaries').withConverter(
-          fromFirestore: (snap, _) => <String, dynamic>{},
-          toFirestore: (_, __) => <String, dynamic>{});
-    }
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .collection('diaries')
-        .withConverter<Map<String, dynamic>>(
-      fromFirestore: (snap, _) => snap.data() ?? <String, dynamic>{},
-      toFirestore: (value, _) => value,
-    );
-  }
 
   Future<void> _addDiary() async {
     final user = FirebaseAuth.instance.currentUser;

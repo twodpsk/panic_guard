@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 
 class FloatingBallMessage extends StatefulWidget {
-  const FloatingBallMessage({super.key});
+  final bool isVisible; // 안정모드 on/off
+  const FloatingBallMessage({super.key, required this.isVisible});
 
   @override
   State<FloatingBallMessage> createState() => _FloatingBallMessageState();
@@ -31,11 +32,12 @@ class _FloatingBallMessageState extends State<FloatingBallMessage>
   void initState() {
     super.initState();
 
-    _controller =
-    AnimationController(vsync: this, duration: const Duration(seconds: 20))
-      ..repeat();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 20),
+    )..repeat();
 
-    // 작은 공 초기화 (버튼 위로 안 올라가게)
+    // 작은 공 생성
     for (int i = 0; i < smallBallCount; i++) {
       _smallBalls.add(_Ball(
         x: _random.nextDouble(),
@@ -45,20 +47,8 @@ class _FloatingBallMessageState extends State<FloatingBallMessage>
             .withOpacity(0.3),
         dx: (_random.nextDouble() - 0.5) * 0.001,
         dy: (_random.nextDouble() - 0.5) * 0.001,
-        message: "",
       ));
     }
-
-    // 안내 메시지 (유리병 클릭 안내) 병 클릭 영역 아래쪽에 표시
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showOverlayMessage(
-        "유리병을 클릭해보세요! 🏺✨",
-        duration: 3,
-        verticalFactor: 0.78, // 병 클릭 영역 바로 아래
-        backgroundColor: Colors.white,
-        textColor: Colors.black87,
-      );
-    });
   }
 
   @override
@@ -67,23 +57,42 @@ class _FloatingBallMessageState extends State<FloatingBallMessage>
     super.dispose();
   }
 
-  void _showOverlayMessage(String text,
-      {int duration = 2,
-        double? left,
-        double? top,
-        double verticalFactor = 0.5,
-        Color backgroundColor = Colors.white,
-        Color textColor = Colors.black87}) {
-    final overlay = Overlay.of(context);
-    if (overlay == null) return;
+  void _openBottle() {
+    if (_isBottleOpen) return;
 
+    setState(() {
+      _isBottleOpen = true;
+      _currentBottle = "assets/bottle1.png";
+    });
+
+    // 5초간 메시지
+    _showOverlayMessage(
+      _messages[_random.nextInt(_messages.length)],
+      duration: 5,
+      verticalFactor: 0.78,
+    );
+
+    Future.delayed(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      setState(() {
+        _isBottleOpen = false;
+        _currentBottle = "assets/bottle.png";
+      });
+    });
+  }
+
+  void _showOverlayMessage(
+      String text, {
+        int duration = 2,
+        double verticalFactor = 0.5,
+      }) {
+    final overlay = Overlay.of(context);
     final overlayEntry = OverlayEntry(
       builder: (context) {
         final width = MediaQuery.of(context).size.width;
         final height = MediaQuery.of(context).size.height;
         return Positioned(
-          left: left ?? 0,
-          top: top ?? height * verticalFactor,
+          top: height * verticalFactor,
           width: width,
           child: Material(
             color: Colors.transparent,
@@ -92,21 +101,14 @@ class _FloatingBallMessageState extends State<FloatingBallMessage>
                 padding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: backgroundColor.withOpacity(0.9),
+                  color: Colors.white.withOpacity(0.9),
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.25),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: Text(
                   text,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: textColor,
+                  style: const TextStyle(
+                    color: Colors.black87,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -122,96 +124,85 @@ class _FloatingBallMessageState extends State<FloatingBallMessage>
     Future.delayed(Duration(seconds: duration), () => overlayEntry.remove());
   }
 
-  void _openBottle() {
-    if (_isBottleOpen) return;
-
-    setState(() {
-      _isBottleOpen = true;
-      _currentBottle = "assets/bottle1.png"; // 열린 병 이미지
-    });
-
-    // 응원/위로 메시지 5초간 표시 병 클릭 영역 아래쪽
-    _showOverlayMessage(
-      _messages[Random().nextInt(_messages.length)],
-      duration: 5,
-      verticalFactor: 0.78,
-      backgroundColor: Colors.white,
-      textColor: Colors.black87,
-    );
-
-    // 5초 후 원래 상태로 리셋
-    Future.delayed(const Duration(seconds: 5), () {
-      if (mounted) {
-        setState(() {
-          _isBottleOpen = false;
-          _currentBottle = "assets/bottle.png";
-        });
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        return LayoutBuilder(builder: (context, constraints) {
-          final maxWidth = constraints.maxWidth;
-          final maxHeight = constraints.maxHeight;
+    if (!widget.isVisible) return const SizedBox.shrink();
 
-          List<Widget> widgets = [];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final maxHeight = constraints.maxHeight;
 
-          // 작은 공
-          for (var ball in _smallBalls) {
-            ball.x += ball.dx;
-            ball.y += ball.dy;
+        return Stack(
+          children: [
+            // ----------------------------------------------------------
+            // 전체 애니메이션은 IgnorePointer로 터치 막지 않음 (아래 UI 클릭 가능)
+            // ----------------------------------------------------------
+            IgnorePointer(
+              ignoring: true,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  List<Widget> paintBalls = [];
 
-            if (ball.x > 1 || ball.x < 0) ball.dx = -ball.dx;
-            if (ball.y > 1 || ball.y < 0.35) ball.dy = -ball.dy;
+                  for (var ball in _smallBalls) {
+                    ball.x += ball.dx;
+                    ball.y += ball.dy;
 
-            widgets.add(Positioned(
-              left: ball.x * maxWidth,
-              top: ball.y * maxHeight,
-              child: Container(
-                width: ball.size,
-                height: ball.size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: ball.color,
+                    if (ball.x > 1 || ball.x < 0) ball.dx = -ball.dx;
+                    if (ball.y > 1 || ball.y < 0.35) ball.dy = -ball.dy;
+
+                    paintBalls.add(
+                      Positioned(
+                        left: ball.x * maxWidth,
+                        top: ball.y * maxHeight,
+                        child: Container(
+                          width: ball.size,
+                          height: ball.size,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: ball.color,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  // 병
+                  paintBalls.add(
+                    Positioned(
+                      left: maxWidth / 2 - 225,
+                      top: maxHeight * 0.2,
+                      child: Image.asset(
+                        _currentBottle,
+                        width: 450,
+                        height: 660,
+                      ),
+                    ),
+                  );
+
+                  return Stack(children: paintBalls);
+                },
+              ),
+            ),
+
+            // ----------------------------------------------------------
+            // 병 클릭 영역은 GestureDetector로 터치 허용
+            // ----------------------------------------------------------
+            Positioned(
+              left: maxWidth / 2 - 50,
+              top: maxHeight * 0.55,
+              child: GestureDetector(
+                onTap: _openBottle,
+                child: Container(
+                  width: 100,
+                  height: 150,
+                  color: Colors.transparent,
                 ),
               ),
-            ));
-          }
-
-          // 유리병 이미지 (터치 무시)
-          widgets.add(Positioned(
-            left: maxWidth / 2 - 225,
-            top: maxHeight * 0.2, // 화면 상단 쪽
-            child: IgnorePointer(
-              child: Image.asset(
-                _currentBottle,
-                width: 450,
-                height: 660,
-              ),
             ),
-          ));
-
-          // 유리병 클릭 영역 (화면 하단)
-          widgets.add(Positioned(
-            left: maxWidth / 2 - 50,
-            top: maxHeight * 0.55,
-            child: GestureDetector(
-              onTap: _openBottle,
-              child: Container(
-                width: 100,
-                height: 150,
-                color: Colors.transparent,
-              ),
-            ),
-          ));
-
-          return Stack(children: widgets);
-        });
+          ],
+        );
       },
     );
   }
@@ -224,7 +215,6 @@ class _Ball {
   Color color;
   double dx;
   double dy;
-  String message;
 
   _Ball({
     required this.x,
@@ -233,6 +223,5 @@ class _Ball {
     required this.color,
     required this.dx,
     required this.dy,
-    required this.message,
   });
 }

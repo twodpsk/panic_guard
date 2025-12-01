@@ -108,7 +108,6 @@ class _StabilityScreenState extends State<StabilityScreen> {
             padding: const EdgeInsets.all(16),
             physics: const BouncingScrollPhysics(),
             children: [
-              // 오늘의 일기
               GestureDetector(
                 onTap: _openDiary,
                 child: Container(
@@ -140,7 +139,6 @@ class _StabilityScreenState extends State<StabilityScreen> {
                 ),
               ),
 
-              // 케어봇 도움받기
               GestureDetector(
                 onTap: _openCareBot,
                 child: Container(
@@ -193,7 +191,6 @@ class _StabilityScreenState extends State<StabilityScreen> {
                 ),
               ),
 
-              // 영상 리스트
               Column(
                 children: _videos
                     .map(
@@ -216,8 +213,8 @@ class _StabilityScreenState extends State<StabilityScreen> {
             ],
           ),
 
-          // 유리병
-          const FloatingBallMessage(),
+          /// 💡 여기만 수정됨!
+          FloatingBallMessage(isVisible: true),
         ],
       ),
     );
@@ -225,7 +222,7 @@ class _StabilityScreenState extends State<StabilityScreen> {
 }
 
 /// -----------------------------
-/// 케어봇 전용 화면 (Groq API 기반 채팅)
+/// 케어봇 화면
 /// -----------------------------
 class CareBotScreen extends StatefulWidget {
   const CareBotScreen({super.key});
