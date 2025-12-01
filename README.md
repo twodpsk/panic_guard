@@ -1,10 +1,7 @@
 # PanicGuard - 공황발작 예측 대응 앱
 
-<img width="310" height="468" alt="앱 화면" src="https://github.com/user-attachments/assets/a89c6a57-1bcb-48fa-ae76-7834350e3a73" />
-![Uploading image.png…]()
-# PanicGuard - 공황발작 예측 대응 앱
+<img width="330" height="498" alt="앱 화면" src="https://github.com/user-attachments/assets/a89c6a57-1bcb-48fa-ae76-7834350e3a73" />
 
-공황장애 환자의 위급 상황 대응 및 심리 안정 지원을 위한 모바일 앱
 
 ---
 
@@ -37,3 +34,4 @@
 - EMA 기반 사용자 맞춤 가중치 업데이트  
 - 최종 위험도 = Σ (가중치 × 점수)  
 - 위험도 수준: 낮음 / 보통 / 높음
+
