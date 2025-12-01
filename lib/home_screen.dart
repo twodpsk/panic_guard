@@ -134,22 +134,72 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String formatTimestamp(DateTime dt) {
-    final weekday = ["월","화","수","목","금","토","일"][dt.weekday-1];
+    final weekday = ["월", "화", "수", "목", "금", "토", "일"][dt.weekday - 1];
     final ampm = dt.hour >= 12 ? "오후" : "오전";
     final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final minute = dt.minute.toString().padLeft(2,'0');
-    return "${dt.year}-${dt.month.toString().padLeft(2,'0')}-${dt.day.toString().padLeft(2,'0')}($weekday) $ampm $hour:$minute";
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return "${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}($weekday) $ampm $hour:$minute";
   }
 
-  // 발작 가능성 계산 예시 (간단)
-  void _calculatePanicLevel(int steps, double sleepHours, double soundDb) {
-    if (sleepHours < 4 || soundDb > 80 || steps < 2000) {
-      _panicLevel = "높음";
-    } else if (sleepHours < 6 || soundDb > 60 || steps < 5000) {
+  Future<void> _calculatePanicLevel(
+      int steps, double sleepHours, double soundDb, double calories) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    double stepsScore = steps / 20000.0;
+    double sleepScore = sleepHours / 12.0;
+    double soundScore = 1 - (soundDb / 100.0);
+    double caloriesScore = calories / 3000.0;
+    double moodScore = _selectedMood == "😊"
+        ? 0.0
+        : (_selectedMood == "😐"
+        ? 0.33
+        : (_selectedMood == "😢" ? 0.66 : 1.0));
+    double caffeineScore = _selectedCaffeine == "0잔"
+        ? 0.0
+        : (_selectedCaffeine == "1잔"
+        ? 0.33
+        : (_selectedCaffeine == "2잔" ? 0.66 : 1.0));
+
+    double currentScore =
+        (stepsScore + sleepScore + soundScore + caloriesScore + moodScore + caffeineScore) /
+            6.0;
+
+    final snap = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('emergency_logs')
+        .orderBy('timestamp', descending: true)
+        .limit(10)
+        .get();
+
+    double pastAvgScore = 0.0;
+    if (snap.docs.isNotEmpty) {
+      double sum = 0.0;
+      for (var doc in snap.docs) {
+        final data = doc.data();
+        double pSteps = (data['steps'] ?? 0) / 20000.0;
+        double pSleep = (data['sleepHours'] ?? 0) / 12.0;
+        num pSound = 1 - ((data['soundDb'] ?? 0) / 100.0);
+        double pCalories = (data['calories'] ?? 0) / 3000.0;
+        double pMood = data['moodScore'] ?? 0.0;
+        double pCaffeine = data['caffeineScore'] ?? 0.0;
+        sum += (pSteps + pSleep + pSound + pCalories + pMood + pCaffeine) / 6.0;
+      }
+      pastAvgScore = sum / snap.docs.length;
+    }
+
+    double finalScore = (currentScore + pastAvgScore) / 2.0;
+
+    if (finalScore < 0.33) {
+      _panicLevel = "낮음";
+    } else if (finalScore < 0.66) {
       _panicLevel = "보통";
     } else {
-      _panicLevel = "낮음";
+      _panicLevel = "높음";
     }
+
+    if (mounted) setState(() {});
   }
 
   @override
@@ -164,279 +214,284 @@ class _HomeScreenState extends State<HomeScreen> {
     final double soundDb = sound.db;
     final weather = weatherProvider.weatherData;
 
-    _calculatePanicLevel(steps, sleepHours, soundDb);
+    // 현재 상태 기반 발작 가능성 계산
+    _calculatePanicLevel(steps, sleepHours, soundDb, calories);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF7B68EE),
-        elevation: 0,
-        centerTitle: true,
-        leading: Builder(
-          builder: (context) => IconButton(
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(context).openDrawer(),
+        backgroundColor: const Color(0xFFF5F5F5),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF7B68EE),
+          elevation: 0,
+          centerTitle: true,
+          leading: Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.menu),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+          ),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset('assets/heart.png', height: 24),
+              const SizedBox(width: 8),
+              const Text(
+                "Panic Guard",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                ),
+              ),
+            ],
           ),
         ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/heart.png', height: 24),
-            const SizedBox(width: 8),
-            const Text(
-              "Panic Guard",
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-              ),
-            ),
-          ],
-        ),
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            UserAccountsDrawerHeader(
-              accountName: Text(_displayName),
-              accountEmail: Text(FirebaseAuth.instance.currentUser?.email ?? ""),
-              currentAccountPicture: const CircleAvatar(
-                backgroundColor: Colors.white,
-                child: Icon(Icons.person, color: Colors.deepPurple),
-              ),
-              decoration: const BoxDecoration(color: Color(0xFF7B68EE)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text("내 정보"),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const UserInfoScreen()));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.description),
-              title: const Text("Panic Info"),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const PanicInfoScreen()));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.quiz),
-              title: const Text("Panic Test"),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const PanicTestScreen()));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.dataset),
-              title: const Text("내 데이터"),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const DataScreen()));
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: const Text("로그아웃"),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const LogoutScreen()));
-              },
-            ),
-          ],
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await Provider.of<WeatherProvider>(context, listen: false).loadWeather();
-          await Provider.of<HealthDataProvider>(context, listen: false).fetchHealthData();
-          await Provider.of<SoundMeterProvider>(context, listen: false).start();
-          await _getCurrentAddress();
-          await _loadLatestDiary();
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
+        drawer: Drawer(
+          child: ListView(
+            padding: EdgeInsets.zero,
             children: [
-              // 오늘 상태
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4))
-                  ],
+              UserAccountsDrawerHeader(
+                accountName: Text(_displayName),
+                accountEmail: Text(FirebaseAuth.instance.currentUser?.email ?? ""),
+                currentAccountPicture: const CircleAvatar(
+                  backgroundColor: Colors.white,
+                  child: Icon(Icons.person, color: Colors.deepPurple),
                 ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const Text(
-                          "Today's Condition",
-                          style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black87),
-                        ),
-                        const Spacer(),
-                        Text(
-                          "발작 가능성: $_panicLevel",
-                          style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.red),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        SizedBox(
-                          width: 160,
-                          height: 160,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              SizedBox(
-                                width: 160,
-                                height: 160,
-                                child: CircularProgressIndicator(
-                                  value: (steps / 20000).clamp(0.0, 1.0),
-                                  strokeWidth: 14,
-                                  backgroundColor: Colors.grey.shade200,
-                                  valueColor: const AlwaysStoppedAnimation<Color>(
-                                      Color(0xFF4CAF50)),
-                                ),
-                              ),
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text("$steps",
-                                      style: const TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w800)),
-                                  const Text("걸음",
-                                      style: TextStyle(
-                                          fontSize: 12, color: Colors.grey)),
-                                  const SizedBox(height: 6),
-                                  Text("${calories.toStringAsFixed(0)} kcal",
-                                      style: const TextStyle(fontSize: 12)),
-                                ],
-                              )
-                            ],
-                          ),
-                        ),
-                        Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                  color: const Color(0xFF5E4FA3).withOpacity(0.1),
-                                  shape: BoxShape.circle),
-                              child: const Icon(Icons.nightlight_round,
-                                  size: 46, color: Color(0xFF5E4FA3)),
-                            ),
-                            const SizedBox(height: 8),
-                            Text("${sleepHours.toStringAsFixed(1)} h"),
-                            const Text("수면시간",
-                                style: TextStyle(fontSize: 12, color: Colors.grey)),
-                          ],
-                        )
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildInfoBox(
-                            icon: Icons.thermostat,
-                            value: weather != null ? "${weather.temperature}°C" : "━",
-                            label: "온도"),
-                        _buildInfoBox(
-                            icon: Icons.cloud,
-                            value: weather != null ? weather.description : "━",
-                            label: "날씨"),
-                        _buildInfoBox(
-                            icon: Icons.water_drop,
-                            value: weather != null ? "${weather.humidity}%" : "━",
-                            label: "습도"),
-                        _buildInfoBox(
-                            icon: Icons.volume_up,
-                            value: "${soundDb.toStringAsFixed(0)} dB",
-                            label: "소음도"),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildDropdownBox(
-                              label: "기분",
-                              value: _selectedMood,
-                              options: ["😊","😐","😢","😡"],
-                              onChanged: (v) async {
-                                setState(() => _selectedMood = v ?? _selectedMood);
-                                try { await _updateMood(_selectedMood); } catch(_) {}
-                              }),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildDropdownBox(
-                              label: "카페인",
-                              value: _selectedCaffeine,
-                              options: ["0잔","1잔","2잔","3잔"],
-                              onChanged: (v) async {
-                                setState(() => _selectedCaffeine = v ?? _selectedCaffeine);
-                                try { await _updateCaffeine(_selectedCaffeine); } catch(_) {}
-                              }),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                decoration: const BoxDecoration(color: Color(0xFF7B68EE)),
               ),
-              // 지도
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text("내 정보"),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const UserInfoScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.description),
+                title: const Text("Panic Info"),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const PanicInfoScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.quiz),
+                title: const Text("Panic Test"),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const PanicTestScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.dataset),
+                title: const Text("내 데이터"),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const DataScreen()));
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text("로그아웃"),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const LogoutScreen()));
+                },
+              ),
+            ],
+          ),
+        ),
+        body: RefreshIndicator(
+          onRefresh: () async {
+            await Provider.of<WeatherProvider>(context, listen: false).loadWeather();
+            await Provider.of<HealthDataProvider>(context, listen: false).fetchHealthData();
+            await Provider.of<SoundMeterProvider>(context, listen: false).start();
+            await _getCurrentAddress();
+            await _loadLatestDiary();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              children: [
+                // 오늘 상태
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
                     color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
                           color: Colors.black.withOpacity(0.08),
                           blurRadius: 12,
                           offset: const Offset(0, 4))
-                    ]),
-                child: const MapView(),
-              ),
-              const SizedBox(height: 60),
-            ],
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            "Today's Condition",
+                            style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black87),
+                          ),
+                          const Spacer(),
+                          Text(
+                            "공황 발작 가능성: $_panicLevel",
+                            style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.red),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          SizedBox(
+                            width: 160,
+                            height: 160,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 160,
+                                  height: 160,
+                                  child: CircularProgressIndicator(
+                                    value: (steps / 20000).clamp(0.0, 1.0),
+                                    strokeWidth: 14,
+                                    backgroundColor: Colors.grey.shade200,
+                                    valueColor: const AlwaysStoppedAnimation<Color>(
+                                        Color(0xFF4CAF50)),
+                                  ),
+                                ),
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text("$steps",
+                                        style: const TextStyle(
+                                            fontSize: 30,
+                                            fontWeight: FontWeight.w800)),
+                                    const Text("걸음",
+                                        style: TextStyle(
+                                            fontSize: 12, color: Colors.grey)),
+                                    const SizedBox(height: 6),
+                                    Text("${calories.toStringAsFixed(0)} kcal",
+                                        style: const TextStyle(fontSize: 12)),
+                                  ],
+                                )
+                              ],
+                            ),
+                          ),
+                          Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                    color: const Color(0xFF5E4FA3).withOpacity(0.1),
+                                    shape: BoxShape.circle),
+                                child: const Icon(Icons.nightlight_round,
+                                    size: 46, color: Color(0xFF5E4FA3)),
+                              ),
+                              const SizedBox(height: 8),
+                              Text("${sleepHours.toStringAsFixed(1)} h"),
+                              const Text("수면시간",
+                                  style: TextStyle(fontSize: 12, color: Colors.grey)),
+                            ],
+                          )
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildInfoBox(
+                              icon: Icons.thermostat,
+                              value: weather != null ? "${weather.temperature}°C" : "━",
+                              label: "온도"),
+                          _buildInfoBox(
+                              icon: Icons.cloud,
+                              value: weather != null ? weather.description : "━",
+                              label: "날씨"),
+                          _buildInfoBox(
+                              icon: Icons.water_drop,
+                              value: weather != null ? "${weather.humidity}%" : "━",
+                              label: "습도"),
+                          _buildInfoBox(
+                              icon: Icons.volume_up,
+                              value: "${soundDb.toStringAsFixed(0)} dB",
+                              label: "소음도"),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildDropdownBox(
+                                label: "기분",
+                                value: _selectedMood,
+                                options: ["😊", "😐", "😢", "😡"],
+                                onChanged: (v) async {
+                                  setState(() => _selectedMood = v ?? _selectedMood);
+                                  try {
+                                    await _updateMood(_selectedMood);
+                                  } catch (_) {}
+                                }),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildDropdownBox(
+                                label: "카페인",
+                                value: _selectedCaffeine,
+                                options: ["0잔", "1잔", "2잔", "3잔"],
+                                onChanged: (v) async {
+                                  setState(() => _selectedCaffeine = v ?? _selectedCaffeine);
+                                  try {
+                                    await _updateCaffeine(_selectedCaffeine);
+                                  } catch (_) {}
+                                }),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                // 지도
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black.withOpacity(0.08),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4))
+                      ]),
+                  child: const MapView(),
+                ),
+                const SizedBox(height: 60),
+              ],
+            ),
           ),
         ),
-      ),
-      bottomNavigationBar: SizedBox(
-        height: 90,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
+        bottomNavigationBar: SizedBox(
+            height: 90,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+              Positioned(
               bottom: 0,
               left: 0,
               right: 0,
@@ -463,85 +518,105 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             Positioned(
-              bottom: 55 * (2 / 3),
-              left: 0,
-              right: 0,
-              child: Center(
-                child: GestureDetector(
-                  onTap: () async {
-                    await EmergencyTrigger.collectAndSave(
-                      context,
-                      mood: _selectedMood,
-                      caffeine: _selectedCaffeine,
-                      currentAddress: _currentAddress,
-                      latestDiary: _latestDiary,
-                      latestDiaryTime: _latestDiaryTime != null
-                          ? formatTimestamp(_latestDiaryTime!)
-                          : "",
-                    );
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const EmergencyScreen()));
-                  },
-                  child: Container(
-                    width: 55,
-                    height: 55,
-                    decoration: BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
-                            blurRadius: 6,
-                            offset: const Offset(0, 4))
-                      ],
+                bottom: 55 * (2 / 3),
+                left: 0,
+                right: 0,
+                child: Center(
+                    child: GestureDetector(
+                        onTap: () async {
+                          // 긴급 버튼 클릭 시 현재 상태 로그 저장 + EmergencyScreen 이동
+                          await EmergencyTrigger.collectAndSave(
+                            context,
+                            mood: _selectedMood,
+                            caffeine: _selectedCaffeine,
+                            currentAddress: _currentAddress,
+                            latestDiary: _latestDiary,
+                            latestDiaryTime: _latestDiaryTime != null
+                                ? formatTimestamp(_latestDiaryTime!)
+                                : "",
+                          );
+
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const EmergencyScreen()),
+                          );
+                        },
+                      child: Container(
+                        width: 56, // 버튼 크기 축소
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withOpacity(0.2),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4))
+                          ],
+                        ),
+                        child: const Icon(Icons.warning, color: Colors.white, size: 32),
+                      ),
                     ),
-                    child: const Icon(Icons.warning,
-                        color: Colors.white, size: 28),
-                  ),
                 ),
-              ),
             ),
-          ],
+              ],
+            ),
         ),
-      ),
     );
   }
 
-  Widget _buildInfoBox(
-      {required IconData icon, required String value, required String label}) {
-    return Column(children: [
-      Icon(icon, size: 20, color: Colors.black54),
-      const SizedBox(height: 4),
-      Text(value,
-          style: const TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black87)),
-      Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey))
-    ]);
+  // 기분/카페인 선택바
+  Widget _buildDropdownBox({
+    required String label,
+    required String value,
+    required List<String> options,
+    required void Function(String?) onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 4),
+        Container(
+          height: 36, // 세로 길이 더 얇게
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade300, // 배경 회색
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              icon: const Icon(Icons.keyboard_arrow_down),
+              onChanged: onChanged,
+              items: options
+                  .map((e) => DropdownMenuItem<String>(
+                value: e,
+                child: Text(e, style: const TextStyle(fontSize: 14)),
+              ))
+                  .toList(),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
-  Widget _buildDropdownBox(
-      {required String label,
-        required String value,
-        required List<String> options,
-        required ValueChanged<String?> onChanged}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-          color: Colors.grey.shade100, borderRadius: BorderRadius.circular(12)),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text("$label: ",
-              style: const TextStyle(fontSize: 13, color: Colors.black54)),
-          DropdownButton<String>(
-              value: value,
-              underline: const SizedBox(),
-              items: options
-                  .map((o) => DropdownMenuItem(value: o, child: Text(o)))
-                  .toList(),
-              onChanged: onChanged),
-        ],
-      ),
+  // 상태 정보 박스
+  Widget _buildInfoBox({
+    required IconData icon,
+    required String value,
+    required String label,
+  }) {
+    return Column(
+      children: [
+        Icon(icon, size: 28, color: Colors.deepPurple),
+        const SizedBox(height: 4),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+      ],
     );
   }
 }
