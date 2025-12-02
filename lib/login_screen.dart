@@ -67,18 +67,27 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Widget _buildTextField(String label, TextEditingController controller,
-      {bool obscure = false}) {
+  Widget _buildTextField({
+    required String label,
+    required IconData icon,
+    required TextEditingController controller,
+    bool obscure = false,
+  }) {
     return TextField(
       controller: controller,
       obscureText: obscure,
       decoration: InputDecoration(
+        prefixIcon: Icon(icon, color: const Color(0xFF7B68EE)),
         labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        labelStyle: const TextStyle(color: Color(0xFF7B68EE)),
         filled: true,
-        fillColor: Colors.grey[100],
+        fillColor: Colors.white,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
       ),
     );
   }
@@ -86,66 +95,105 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFE8EEFF),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF7B68EE), // 홈 화면 상단바 색상과 동일
         elevation: 0,
-        centerTitle: true,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/heart.png', height: 24), // 조그맣게 heart.png
-            const SizedBox(width: 8),
-            Text(
-              _isLogin ? '로그인' : '회원가입',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
+        backgroundColor: Colors.transparent,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            _buildTextField('이름', _nameController),
-            const SizedBox(height: 12),
-            _buildTextField('이메일', _emailController),
-            const SizedBox(height: 12),
-            _buildTextField('비밀번호', _passwordController, obscure: true),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isLoading
-                    ? null
-                    : _isLogin
-                    ? _login
-                    : _signup,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  backgroundColor: Colors.white, // 버튼 흰색
-                  foregroundColor: const Color(0xFF7B68EE), // 글자 색상 홈 화면 색상과 동일
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 10), // ⭐ 거의 최상단으로 끌어올림
+        child: Center(
+          child: Container(
+            width: 330,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.92),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 15,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Image.asset('assets/heart.png', height: 48),
+                const SizedBox(height: 8),
+
+                Text(
+                  _isLogin ? '로그인' : '회원가입',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF7B68EE),
                   ),
                 ),
-                child: Text(
-                  _isLogin ? '로그인' : '회원가입',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+
+                const SizedBox(height: 22),
+
+                if (!_isLogin)
+                  _buildTextField(
+                    label: "이름",
+                    icon: Icons.person,
+                    controller: _nameController,
+                  ),
+                if (!_isLogin) const SizedBox(height: 16),
+
+                _buildTextField(
+                  label: "이메일",
+                  icon: Icons.email,
+                  controller: _emailController,
                 ),
-              ),
+                const SizedBox(height: 16),
+
+                _buildTextField(
+                  label: "비밀번호",
+                  icon: Icons.lock,
+                  controller: _passwordController,
+                  obscure: true,
+                ),
+
+                const SizedBox(height: 24),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed:
+                    _isLoading ? null : (_isLogin ? _login : _signup),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF7B68EE),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      _isLogin ? '로그인' : '회원가입',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => setState(() => _isLogin = !_isLogin),
+                  child: Text(
+                    _isLogin
+                        ? '계정이 없으신가요? 회원가입'
+                        : '이미 계정이 있으신가요? 로그인',
+                    style: const TextStyle(color: Color(0xFF7B68EE)),
+                  ),
+                ),
+              ],
             ),
-            TextButton(
-              onPressed: _isLoading
-                  ? null
-                  : () => setState(() => _isLogin = !_isLogin),
-              child: Text(
-                _isLogin
-                    ? '계정이 없으신가요? 회원가입'
-                    : '이미 계정이 있으신가요? 로그인',
-                style: const TextStyle(color: Color(0xFF7B68EE)),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
